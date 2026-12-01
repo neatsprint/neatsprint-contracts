@@ -1,12 +1,12 @@
 # neatsprint-contracts
 
 Versioned API and event contracts for NeatSprint. **This repository is the source of truth**
-for interfaces; services generate their OpenAPI from code and CI fails on drift.
+for interfaces; service contracts are generated from code and CI fails on drift.
 
 | Path | Contents |
 | :--- | :--- |
-| `openapi/common.yaml` | Shared schemas (problem details, pagination, security), parameters, responses |
-| `openapi/iam.yaml` | Identity, session, users, roles, invitations |
+| `openapi/common.yaml` | Shared schemas (problem details, envelope, pagination, security), parameters, responses |
+| `openapi/iam.yaml` | Identity, sessions, users, roles, invitations, notifications, privacy, audit (generated) |
 | `openapi/core.yaml` | Tenants, plans, applications, settings |
 | `asyncapi/events.yaml` | Domain events published through the outbox |
 | `.spectral.yaml` | Lint rules |
@@ -14,11 +14,30 @@ for interfaces; services generate their OpenAPI from code and CI fails on drift.
 Service contracts (`task`, `team`, `worklog`, `monitoring`, `reports`, `chat`, `ai`) are added in
 their milestone and follow `common.yaml` conventions.
 
+## Generated contracts
+
+`openapi/iam.yaml` is generated from the IAM service's FastAPI app; do not edit it by hand:
+
+```bash
+cd ../neatsprint-iam
+uv sync
+uv run python scripts/export_openapi.py ../../neatsprint-contracts/openapi/iam.yaml
+```
+
+The exporter keeps the public `/api/v1` surface, adds the bearer scheme and the RFC 7807 `default`
+response, and drops `/internal/*`, `/healthz` and `/readyz` (documented in the platform
+`docs/API_SPEC.md` section 4). Platform CI regenerates the file and fails if the committed copy
+differs, so a service change that alters the interface must ship the regenerated contract.
+
+Request bodies and parameters are typed from the service models. Success payloads reference the
+generic `Envelope` schema; detailed payload examples live in the platform `docs/API_SPEC.md`.
+
 ## Commands
 
 ```bash
 npm install
 npm run lint          # OpenAPI lint (fails on warnings)
+npm run bundle        # Redocly bundle of openapi/iam.yaml (inlines common.yaml refs)
 ```
 
 Or without installing: `npx --yes @stoplight/spectral-cli lint "openapi/*.yaml"`.

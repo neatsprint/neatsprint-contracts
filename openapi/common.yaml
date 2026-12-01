@@ -86,6 +86,17 @@ components:
         next_cursor:
           type: [string, "null"]
 
+    Envelope:
+      type: object
+      description: |
+        Standard response envelope. `data` is the endpoint-specific payload; service contracts that
+        model it reference their own schema instead of this generic one.
+      required: [data, meta]
+      properties:
+        data: {}
+        meta:
+          $ref: "#/components/schemas/Meta"
+
     ErrorResponse:
       type: object
       required: [data, meta]
