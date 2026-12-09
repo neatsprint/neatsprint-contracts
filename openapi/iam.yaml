@@ -39,6 +39,43 @@ paths:
               schema:
                 $ref: ./common.yaml#/components/schemas/ProblemDetail
       description: JSON Web Key Set
+  /auth/api-key/exchange:
+    post:
+      tags:
+      - api-keys
+      summary: Exchange an API key for a short-lived token
+      operationId: exchange_api_key
+      parameters:
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: X-Api-Key
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Exchange an API key for a short-lived token
+      security:
+      - bearerAuth: []
   /auth/device-link/approve:
     post:
       tags:
@@ -280,6 +317,40 @@ paths:
               schema:
                 $ref: ./common.yaml#/components/schemas/ProblemDetail
       description: Exchange credentials for tokens
+  /auth/login/mfa:
+    post:
+      tags:
+      - auth
+      summary: Complete an MFA challenge
+      operationId: login_mfa
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaLoginRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Complete an MFA challenge
+      security:
+      - bearerAuth: []
   /auth/logout:
     post:
       tags:
@@ -484,6 +555,93 @@ paths:
               schema:
                 $ref: ./common.yaml#/components/schemas/ProblemDetail
       description: Sign in with a Google ID token
+  /iam/api-keys:
+    get:
+      tags:
+      - api-keys
+      summary: List tenant API keys
+      operationId: list_api_keys
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: List tenant API keys
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - api-keys
+      summary: Create an API key
+      operationId: create_api_key
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApiKeyCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Create an API key
+      security:
+      - bearerAuth: []
+  /iam/api-keys/{key_id}/revoke:
+    post:
+      tags:
+      - api-keys
+      summary: Revoke an API key
+      operationId: revoke_api_key
+      parameters:
+      - name: key_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Key Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Revoke an API key
+      security:
+      - bearerAuth: []
   /iam/audit:
     get:
       tags:
@@ -509,6 +667,15 @@ paths:
             format: uuid
           - type: 'null'
           title: Actor Id
+      - name: target_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 32
+          - type: 'null'
+          title: Target Type
       - name: from
         in: query
         required: false
@@ -662,6 +829,41 @@ paths:
               schema:
                 $ref: ./common.yaml#/components/schemas/ProblemDetail
       description: Accept an invitation and create the account
+  /iam/invitations/preview:
+    get:
+      tags:
+      - invitations
+      summary: Preview an invitation
+      operationId: preview_invitation
+      parameters:
+      - name: token
+        in: query
+        required: true
+        schema:
+          type: string
+          title: Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Preview an invitation
+      security:
+      - bearerAuth: []
   /iam/invitations/{invitation_id}:
     delete:
       tags:
@@ -808,6 +1010,215 @@ paths:
       description: Download my personal data (GDPR access/portability)
       security:
       - bearerAuth: []
+  /iam/me/mfa:
+    get:
+      tags:
+      - mfa
+      summary: My multi-factor status
+      operationId: mfa_status
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: My multi-factor status
+      security:
+      - bearerAuth: []
+  /iam/me/mfa/recovery-codes:
+    post:
+      tags:
+      - mfa
+      summary: Regenerate recovery codes
+      operationId: regenerate_codes
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaPasswordCodeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Regenerate recovery codes
+      security:
+      - bearerAuth: []
+  /iam/me/mfa/totp/confirm:
+    post:
+      tags:
+      - mfa
+      summary: Activate TOTP enrolment
+      operationId: confirm_enrolment
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaConfirmRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Activate TOTP enrolment
+      security:
+      - bearerAuth: []
+  /iam/me/mfa/totp/disable:
+    post:
+      tags:
+      - mfa
+      summary: Disable TOTP
+      operationId: disable_mfa
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MfaPasswordCodeRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Disable TOTP
+      security:
+      - bearerAuth: []
+  /iam/me/mfa/totp/start:
+    post:
+      tags:
+      - mfa
+      summary: Begin TOTP enrolment
+      operationId: start_enrolment
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Begin TOTP enrolment
+      security:
+      - bearerAuth: []
+  /iam/me/notification-preferences:
+    get:
+      tags:
+      - notifications
+      summary: My notification preferences
+      operationId: get_preferences
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: My notification preferences
+      security:
+      - bearerAuth: []
+  /iam/me/notification-preferences/{type_code}:
+    put:
+      tags:
+      - notifications
+      summary: Update one notification type
+      operationId: update_preference
+      parameters:
+      - name: type_code
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Type Code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationPreferenceUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Update one notification type
+      security:
+      - bearerAuth: []
   /iam/me/profile:
     get:
       tags:
@@ -828,6 +1239,93 @@ paths:
               schema:
                 $ref: ./common.yaml#/components/schemas/ProblemDetail
       description: Full profile for the current user
+      security:
+      - bearerAuth: []
+  /iam/me/push-tokens:
+    get:
+      tags:
+      - notifications
+      summary: List my push tokens
+      operationId: list_push_tokens
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: List my push tokens
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - notifications
+      summary: Register or refresh a push token
+      operationId: register_push_token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushTokenRegister'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Register or refresh a push token
+      security:
+      - bearerAuth: []
+  /iam/me/push-tokens/{token_id}:
+    delete:
+      tags:
+      - notifications
+      summary: Remove one of my push tokens
+      operationId: delete_push_token
+      parameters:
+      - name: token_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Token Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Remove one of my push tokens
       security:
       - bearerAuth: []
   /iam/notifications:
@@ -1403,6 +1901,38 @@ paths:
       description: Prepare an avatar upload
       security:
       - bearerAuth: []
+  /iam/users/{user_id}/mfa/reset:
+    post:
+      tags:
+      - mfa
+      summary: Reset a user's MFA (admin)
+      operationId: admin_reset_mfa
+      parameters:
+      - name: user_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: User Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Reset a user's MFA (admin)
+      security:
+      - bearerAuth: []
   /iam/users/{user_id}/roles:
     post:
       tags:
@@ -1445,8 +1975,265 @@ paths:
       description: Replace a user's roles
       security:
       - bearerAuth: []
+  /iam/webhooks:
+    get:
+      tags:
+      - webhooks
+      summary: List webhook endpoints
+      operationId: list_webhooks
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: List webhook endpoints
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - webhooks
+      summary: Create a webhook endpoint
+      operationId: create_webhook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Create a webhook endpoint
+      security:
+      - bearerAuth: []
+  /iam/webhooks/event-types:
+    get:
+      tags:
+      - webhooks
+      summary: Events a webhook can subscribe to
+      operationId: list_event_types
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Events a webhook can subscribe to
+      security:
+      - bearerAuth: []
+  /iam/webhooks/{webhook_id}:
+    patch:
+      tags:
+      - webhooks
+      summary: Update a webhook endpoint
+      operationId: update_webhook
+      parameters:
+      - name: webhook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Webhook Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Update a webhook endpoint
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - webhooks
+      summary: Delete a webhook endpoint
+      operationId: delete_webhook
+      parameters:
+      - name: webhook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Webhook Id
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Delete a webhook endpoint
+      security:
+      - bearerAuth: []
+  /iam/webhooks/{webhook_id}/deliveries:
+    get:
+      tags:
+      - webhooks
+      summary: Recent deliveries for an endpoint
+      operationId: list_deliveries
+      parameters:
+      - name: webhook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Webhook Id
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Recent deliveries for an endpoint
+      security:
+      - bearerAuth: []
+  /iam/webhooks/{webhook_id}/test:
+    post:
+      tags:
+      - webhooks
+      summary: Queue a test delivery
+      operationId: test_webhook
+      parameters:
+      - name: webhook_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Webhook Id
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Queue a test delivery
+      security:
+      - bearerAuth: []
 components:
   schemas:
+    ApiKeyCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Name
+        scopes:
+          items:
+            type: string
+          type: array
+          maxItems: 64
+          minItems: 1
+          title: Scopes
+        expires_in_days:
+          anyOf:
+          - type: integer
+            maximum: 365.0
+            minimum: 1.0
+          - type: 'null'
+          title: Expires In Days
+      type: object
+      required:
+      - name
+      - scopes
+      title: ApiKeyCreate
     AssignRolesRequest:
       properties:
         role_ids:
@@ -1710,6 +2497,105 @@ components:
       - email
       - password
       title: LoginRequest
+    MfaConfirmRequest:
+      properties:
+        code:
+          type: string
+          maxLength: 8
+          minLength: 6
+          title: Code
+      type: object
+      required:
+      - code
+      title: MfaConfirmRequest
+    MfaLoginRequest:
+      properties:
+        mfa_token:
+          type: string
+          maxLength: 4096
+          minLength: 20
+          title: Mfa Token
+        code:
+          anyOf:
+          - type: string
+            maxLength: 32
+          - type: 'null'
+          title: Code
+        recovery_code:
+          anyOf:
+          - type: string
+            maxLength: 32
+          - type: 'null'
+          title: Recovery Code
+        device:
+          anyOf:
+          - $ref: '#/components/schemas/DeviceInfo'
+          - type: 'null'
+      type: object
+      required:
+      - mfa_token
+      title: MfaLoginRequest
+    MfaPasswordCodeRequest:
+      properties:
+        password:
+          anyOf:
+          - type: string
+            maxLength: 256
+          - type: 'null'
+          title: Password
+        code:
+          type: string
+          maxLength: 8
+          minLength: 6
+          title: Code
+      type: object
+      required:
+      - code
+      title: MfaPasswordCodeRequest
+    NotificationPreferenceUpdate:
+      properties:
+        in_app:
+          type: boolean
+          title: In App
+        email:
+          type: boolean
+          title: Email
+      type: object
+      required:
+      - in_app
+      - email
+      title: NotificationPreferenceUpdate
+    PushTokenRegister:
+      properties:
+        token:
+          type: string
+          maxLength: 512
+          minLength: 16
+          title: Token
+        provider:
+          type: string
+          enum:
+          - FCM
+          - APNS
+          - WEB
+          title: Provider
+        platform:
+          type: string
+          maxLength: 16
+          minLength: 2
+          title: Platform
+        device_name:
+          anyOf:
+          - type: string
+            maxLength: 120
+          - type: 'null'
+          title: Device Name
+      type: object
+      required:
+      - token
+      - provider
+      - platform
+      title: PushTokenRegister
     RefreshRequest:
       properties:
         refresh_token:
@@ -1822,6 +2708,79 @@ components:
       - msg
       - type
       title: ValidationError
+    WebhookCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Name
+        url:
+          type: string
+          maxLength: 1024
+          minLength: 8
+          title: Url
+        description:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Description
+        event_types:
+          items:
+            type: string
+          type: array
+          maxItems: 32
+          minItems: 1
+          title: Event Types
+        active:
+          type: boolean
+          title: Active
+          default: true
+      type: object
+      required:
+      - name
+      - url
+      - event_types
+      title: WebhookCreate
+    WebhookUpdate:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 120
+            minLength: 1
+          - type: 'null'
+          title: Name
+        url:
+          anyOf:
+          - type: string
+            maxLength: 1024
+            minLength: 8
+          - type: 'null'
+          title: Url
+        description:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Description
+        event_types:
+          anyOf:
+          - items:
+              type: string
+            type: array
+            maxItems: 32
+            minItems: 1
+          - type: 'null'
+          title: Event Types
+        active:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Active
+      type: object
+      title: WebhookUpdate
   securitySchemes:
     bearerAuth:
       type: http
@@ -1833,12 +2792,16 @@ servers:
 - url: http://localhost:8000/api/v1
   description: Local gateway
 tags:
+- name: api-keys
+  description: IAM endpoints.
 - name: audit
   description: Tenant audit log queries.
 - name: auth
   description: Authentication, sessions, password reset and browser-mediated device linking.
 - name: invitations
   description: Inviting colleagues and accepting invitations.
+- name: mfa
+  description: IAM endpoints.
 - name: notifications
   description: In-app notifications for the signed-in user.
 - name: platform
@@ -1849,3 +2812,5 @@ tags:
   description: Roles, permissions and the permission catalogue.
 - name: users
   description: Tenant users, profiles, avatars and role assignment.
+- name: webhooks
+  description: IAM endpoints.
