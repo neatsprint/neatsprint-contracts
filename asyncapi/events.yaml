@@ -159,6 +159,13 @@ components:
                   duration_seconds:
                     type: integer
                     minimum: 1
+                  effective_seconds:
+                    type: integer
+                    minimum: 0
+                    description: >-
+                      Time that counts as work (ADR-025): duration minus idle that is
+                      PENDING or REJECTED. Absent on events from older agents, where
+                      consumers fall back to duration_seconds.
                   source:
                     type: string
                     enum: [TIMER, MANUAL, IMPORT]
