@@ -409,6 +409,69 @@ paths:
       description: Current user profile and permissions
       security:
       - bearerAuth: []
+    patch:
+      tags:
+      - auth
+      summary: Update my first and last name
+      operationId: update_me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdateRequest'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/Envelope
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Update my first and last name
+      security:
+      - bearerAuth: []
+  /auth/me/password:
+    post:
+      tags:
+      - auth
+      summary: Change my password
+      operationId: change_password
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+        required: true
+      responses:
+        '204':
+          description: Successful Response
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+        default:
+          description: RFC 7807 problem details.
+          content:
+            application/problem+json:
+              schema:
+                $ref: ./common.yaml#/components/schemas/ProblemDetail
+      description: Change my password
+      security:
+      - bearerAuth: []
   /auth/refresh:
     post:
       tags:
@@ -2269,6 +2332,23 @@ components:
       required:
       - content_type
       title: AvatarPresignRequest
+    ChangePasswordRequest:
+      properties:
+        current_password:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Current Password
+        new_password:
+          type: string
+          maxLength: 256
+          minLength: 10
+          title: New Password
+      type: object
+      required:
+      - current_password
+      - new_password
+      title: ChangePasswordRequest
     DeviceInfo:
       properties:
         name:
@@ -2565,6 +2645,22 @@ components:
       - in_app
       - email
       title: NotificationPreferenceUpdate
+    ProfileUpdateRequest:
+      properties:
+        first_name:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: First Name
+        last_name:
+          type: string
+          maxLength: 80
+          title: Last Name
+          default: ''
+      type: object
+      required:
+      - first_name
+      title: ProfileUpdateRequest
     PushTokenRegister:
       properties:
         token:
