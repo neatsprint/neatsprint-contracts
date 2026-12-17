@@ -169,6 +169,20 @@ components:
                   source:
                     type: string
                     enum: [TIMER, MANUAL, IMPORT]
+                  verification_state:
+                    type: string
+                    enum: [VERIFIED, UNVERIFIED]
+                    description: >-
+                      VERIFIED only when backed by a server work session whose heartbeat,
+                      monotonic/clamp and clock-skew checks pass (ADR-049). Absent on older
+                      events, where consumers treat the entry as UNVERIFIED (LEGACY).
+                  verification_reasons:
+                    type: array
+                    items:
+                      type: string
+                    description: >-
+                      Reason codes such as MANUAL, LEGACY, OFFLINE_NO_LEASE, CLOCK_SKEW,
+                      IMPORT, EDITED, NO_HEARTBEAT, AGENT_POLICY.
 
     ScreenshotDeleted:
       name: ScreenshotDeleted
