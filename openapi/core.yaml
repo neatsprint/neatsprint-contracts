@@ -125,6 +125,19 @@ components:
         aggregation_threshold:
           type: integer
           minimum: 0
+        min_agent_version:
+          type: [string, "null"]
+          pattern: "^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$"
+          description: >-
+            Optional tenant minimum desktop agent version (ADR-049). Null/omitted turns the tenant
+            minimum off. The deployment platform floor can only raise the effective minimum.
+        enforce_agent_version:
+          type: boolean
+          default: false
+          description: >-
+            When false (default) below-minimum agents are recorded in log-only mode. When true,
+            Monitoring and Worklog return `426 agent_upgrade_required` on session start,
+            heartbeat and sync. The platform floor is always enforced when configured.
 
 security:
   - bearerAuth: []
