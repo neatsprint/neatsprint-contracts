@@ -367,6 +367,51 @@ paths:
         default:
           $ref: "./common.yaml#/components/responses/InternalError"
 
+  /monitor/admin/devices:
+    get:
+      tags: [monitor]
+      operationId: listAdminDevices
+      summary: Admin device inventory with agent policy state
+      description: |
+        Tenant-wide device inventory for callers holding `monitor:device:manage`. Each device
+        includes its self-reported agent version, last heartbeat, last policy state (from
+        session start/heartbeat evaluation), administrative trust tier and recent capture gaps or
+        deletion intents. The response also carries the effective tenant/platform version policy.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: user_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [ACTIVE, SUSPENDED, REVOKED]
+      responses:
+        "200":
+          description: Agent policy summary and devices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/AdminDevices"
+                  meta:
+                    $ref: "./common.yaml#/components/schemas/Meta"
+        "401":
+          $ref: "./common.yaml#/components/responses/Unauthorized"
+        "403":
+          $ref: "./common.yaml#/components/responses/Forbidden"
+        default:
+          $ref: "./common.yaml#/components/responses/InternalError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -587,6 +632,106 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CaptureDeletionTombstone"
+
+    AgentPolicySummary:
+      type: object
+      required:
+        - tenant_min_version
+        - enforce_agent_version
+        - platform_min_version
+        - effective_min_version
+        - configured
+      properties:
+        tenant_min_version:
+          type: [string, "null"]
+          examples: ["1.2.0"]
+        enforce_agent_version:
+          type: boolean
+          description: Tenant minimum is enforced when true; false is log-only.
+        platform_min_version:
+          type: [string, "null"]
+          examples: ["1.0.0"]
+        effective_min_version:
+          type: [string, "null"]
+          description: Highest of the tenant minimum and deployment floor; null when off.
+        configured:
+          type: boolean
+
+    AdminDevice:
+      type: object
+      required:
+        - id
+        - user_id
+        - name
+        - platform
+        - status
+        - trust_level
+        - recent_gaps
+        - recent_deletions
+        - gap_count
+        - deletion_count
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        platform:
+          type: string
+          enum: [WINDOWS, MACOS, LINUX]
+        status:
+          type: string
+          enum: [ACTIVE, SUSPENDED, REVOKED]
+        agent_version:
+          type: [string, "null"]
+          description: Last self-reported desktop agent version.
+        last_seen_at:
+          type: [string, "null"]
+          format: date-time
+        last_heartbeat_at:
+          type: [string, "null"]
+          format: date-time
+        policy_state:
+          type: [string, "null"]
+          enum: [NOT_CONFIGURED, COMPLIANT, LOG_ONLY, UPGRADE_REQUIRED, null]
+          description: Last agent version policy decision recorded for this device.
+        policy_checked_at:
+          type: [string, "null"]
+          format: date-time
+        trust_level:
+          type: string
+          enum: [STANDARD, MANAGED]
+          description: Administrative trust tier; MANAGED enrollment workflow lands in IMP-AGT-06.
+        recent_gaps:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/CaptureGap"
+        recent_deletions:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/CaptureDeletionTombstone"
+        gap_count:
+          type: integer
+          minimum: 0
+        deletion_count:
+          type: integer
+          minimum: 0
+
+    AdminDevices:
+      type: object
+      required: [policy, devices]
+      properties:
+        policy:
+          $ref: "#/components/schemas/AgentPolicySummary"
+        devices:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminDevice"
 
     CapturePolicy:
       type: object

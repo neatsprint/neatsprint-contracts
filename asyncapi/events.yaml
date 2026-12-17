@@ -51,6 +51,27 @@ channels:
       message:
         $ref: "#/components/messages/ScreenshotDeleted"
 
+  agent.policy_logged:
+    description: A desktop agent below the tenant minimum version was allowed in log-only mode.
+    subscribe:
+      operationId: onAgentPolicyLogged
+      message:
+        $ref: "#/components/messages/AgentPolicyDecision"
+
+  agent.policy_blocked:
+    description: A desktop agent below the enforced tenant minimum or platform floor was blocked.
+    subscribe:
+      operationId: onAgentPolicyBlocked
+      message:
+        $ref: "#/components/messages/AgentPolicyDecision"
+
+  agent.policy_compliant:
+    description: A previously below-minimum device was reported compliant after an upgrade.
+    subscribe:
+      operationId: onAgentPolicyCompliant
+      message:
+        $ref: "#/components/messages/AgentPolicyDecision"
+
 components:
   messages:
     ItemCreated:
@@ -183,6 +204,43 @@ components:
                     description: >-
                       Reason codes such as MANUAL, LEGACY, OFFLINE_NO_LEASE, CLOCK_SKEW,
                       IMPORT, EDITED, NO_HEARTBEAT, AGENT_POLICY.
+
+    AgentPolicyDecision:
+      name: AgentPolicyDecision
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/EventEnvelope"
+          - type: object
+            required: [data]
+            properties:
+              data:
+                type: object
+                required: [device_id, user_id, agent_version, status, enforced, effective_min_version]
+                properties:
+                  device_id:
+                    type: string
+                    format: uuid
+                  user_id:
+                    type: string
+                    format: uuid
+                  agent_version:
+                    type: [string, "null"]
+                  request_action:
+                    type: string
+                    examples: ["monitor.session.start"]
+                  status:
+                    type: string
+                    enum: [NOT_CONFIGURED, COMPLIANT, LOG_ONLY, UPGRADE_REQUIRED]
+                  enforced:
+                    type: boolean
+                  effective_min_version:
+                    type: [string, "null"]
+                  tenant_min_version:
+                    type: [string, "null"]
+                  enforce_tenant_version:
+                    type: boolean
+                  platform_min_version:
+                    type: [string, "null"]
 
     ScreenshotDeleted:
       name: ScreenshotDeleted
