@@ -218,6 +218,155 @@ paths:
         default:
           $ref: "./common.yaml#/components/responses/InternalError"
 
+  /monitor/capture-deletions:
+    post:
+      tags: [monitor]
+      operationId: submitCaptureDeletion
+      summary: Record a signed capture deletion intent for a lease slot
+      description: |
+        Records a tombstone/audit entry even when the slot's screenshot was never uploaded, and
+        destroys the uploaded blob/embeddings when present, inside the privacy window. The body is
+        signed by the device key over canonical sorted-key JSON for
+        `DELETE_CAPTURE` with `action`, `client_id`, `device_id`, `lease_id`, `slot_index`,
+        `slot_time`, `tenant_id`, `user_id`. A repeat for the same slot returns the existing
+        tombstone with 200.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaptureDeletionIntentRequest"
+      responses:
+        "201":
+          description: Tombstone created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/CaptureDeletionTombstone"
+                  meta:
+                    $ref: "./common.yaml#/components/schemas/Meta"
+        "200":
+          description: Existing tombstone for the slot (idempotent retry).
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/CaptureDeletionTombstone"
+                  meta:
+                    $ref: "./common.yaml#/components/schemas/Meta"
+        "401":
+          $ref: "./common.yaml#/components/responses/Unauthorized"
+        "403":
+          description: "`window_closed`, `device_required` or `permission_denied`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "./common.yaml#/components/schemas/ProblemDetail"
+        "404":
+          description: "`capture_lease_not_found` (foreign device/user/tenant)."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "./common.yaml#/components/schemas/ProblemDetail"
+        "422":
+          description: "`capture_slot_invalid` or `capture_deletion_invalid`."
+          content:
+            application/problem+json:
+              schema:
+                $ref: "./common.yaml#/components/schemas/ProblemDetail"
+        default:
+          $ref: "./common.yaml#/components/responses/InternalError"
+
+  /monitor/capture-gaps:
+    get:
+      tags: [monitor]
+      operationId: listCaptureGaps
+      summary: List capture gaps for managers
+      description: |
+        Expected capture slots that have neither a capture receipt nor a deletion intent after
+        lease reconciliation. Tenant/team scoped; foreign users return 404.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: user_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Capture gaps in the date range.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CaptureGap"
+                  meta:
+                    $ref: "./common.yaml#/components/schemas/Meta"
+        "401":
+          $ref: "./common.yaml#/components/responses/Unauthorized"
+        "403":
+          $ref: "./common.yaml#/components/responses/Forbidden"
+        "404":
+          $ref: "./common.yaml#/components/responses/NotFound"
+        default:
+          $ref: "./common.yaml#/components/responses/InternalError"
+
+  /monitor/transparency:
+    get:
+      tags: [monitor]
+      operationId: getTransparencyLog
+      summary: Read my personal transparency log
+      description: |
+        Own captures, screenshot deletions, monitoring sessions, capture deletion intents and
+        capture gaps. Includes metadata only, never image content.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The caller's transparency log.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/TransparencyLog"
+                  meta:
+                    $ref: "./common.yaml#/components/schemas/Meta"
+        "401":
+          $ref: "./common.yaml#/components/responses/Unauthorized"
+        default:
+          $ref: "./common.yaml#/components/responses/InternalError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -325,6 +474,119 @@ components:
           type: boolean
         deleted_by_user:
           type: boolean
+
+    CaptureDeletionIntentRequest:
+      type: object
+      required: [lease_id, slot_index, client_id, slot_time, signature]
+      properties:
+        lease_id:
+          type: string
+          format: uuid
+        slot_index:
+          type: integer
+          minimum: 0
+        client_id:
+          type: string
+          format: uuid
+        slot_time:
+          type: string
+          format: date-time
+          description: Must equal the deterministic scheduled slot time (UTC milliseconds).
+        signature:
+          type: string
+          description: Base64 Ed25519 device signature over the canonical deletion intent.
+
+    CaptureDeletionTombstone:
+      type: object
+      required:
+        - id
+        - lease_id
+        - slot_index
+        - slot_time
+        - client_id
+        - deleted_at
+        - request_source
+        - blob_confirmed_deleted
+        - embedding_confirmed_deleted
+      properties:
+        id:
+          type: string
+          format: uuid
+        lease_id:
+          type: string
+          format: uuid
+        slot_index:
+          type: integer
+          minimum: 0
+        slot_time:
+          type: string
+          format: date-time
+        client_id:
+          type: string
+          format: uuid
+        screenshot_id:
+          type: [string, "null"]
+          format: uuid
+        deleted_at:
+          type: string
+          format: date-time
+        request_source:
+          type: string
+          enum: [AGENT, WEB]
+        blob_confirmed_deleted:
+          type: boolean
+        embedding_confirmed_deleted:
+          type: boolean
+
+    CaptureGap:
+      type: object
+      required: [id, lease_id, device_id, slot_index, slot_time, reason]
+      properties:
+        id:
+          type: string
+          format: uuid
+        lease_id:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        slot_index:
+          type: integer
+          minimum: 0
+        slot_time:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          examples: [MISSING_CAPTURE]
+
+    TransparencyLog:
+      type: object
+      required: [captures, deletions, sessions, capture_gaps, capture_deletions]
+      properties:
+        captures:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaptureUpload"
+        deletions:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        sessions:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        capture_gaps:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaptureGap"
+        capture_deletions:
+          type: array
+          items:
+            $ref: "#/components/schemas/CaptureDeletionTombstone"
 
     CapturePolicy:
       type: object
