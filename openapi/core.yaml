@@ -138,6 +138,13 @@ components:
             When false (default) below-minimum agents are recorded in log-only mode. When true,
             Monitoring and Worklog return `426 agent_upgrade_required` on session start,
             heartbeat and sync. The platform floor is always enforced when configured.
+        require_managed_devices:
+          type: boolean
+          default: false
+          description: >-
+            When true, Monitoring sessions, capture leases and heartbeats and Worklog timer
+            starts/sync require a device with trust_level MANAGED (or a future ATTESTED tier).
+            Non-managed devices receive `403 managed_device_required` (ADR-049).
 
 security:
   - bearerAuth: []
