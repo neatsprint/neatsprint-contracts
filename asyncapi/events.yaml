@@ -72,6 +72,13 @@ channels:
       message:
         $ref: "#/components/messages/AgentPolicyDecision"
 
+  device.trust_changed:
+    description: An administrator approved or revoked the MANAGED trust tier for a device.
+    subscribe:
+      operationId: onDeviceTrustChanged
+      message:
+        $ref: "#/components/messages/DeviceTrustChanged"
+
 components:
   messages:
     ItemCreated:
@@ -204,6 +211,43 @@ components:
                     description: >-
                       Reason codes such as MANUAL, LEGACY, OFFLINE_NO_LEASE, CLOCK_SKEW,
                       IMPORT, EDITED, NO_HEARTBEAT, AGENT_POLICY.
+
+    DeviceTrustChanged:
+      name: DeviceTrustChanged
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/EventEnvelope"
+          - type: object
+            required: [data]
+            properties:
+              data:
+                type: object
+                required: [device_id, user_id, trust_level, previous_trust_level]
+                properties:
+                  device_id:
+                    type: string
+                    format: uuid
+                  user_id:
+                    type: string
+                    format: uuid
+                  trust_level:
+                    type: string
+                    enum: [STANDARD, MANAGED]
+                  previous_trust_level:
+                    type: string
+                    enum: [STANDARD, MANAGED]
+                  fingerprint_hash:
+                    type: string
+                  device_name:
+                    type: string
+                  status:
+                    type: string
+                    enum: [ACTIVE, SUSPENDED, REVOKED]
+                  reason:
+                    type: [string, "null"]
+                  request_action:
+                    type: string
+                    examples: ["monitor.admin.device_trust"]
 
     AgentPolicyDecision:
       name: AgentPolicyDecision

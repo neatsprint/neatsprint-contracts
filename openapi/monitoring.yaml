@@ -412,6 +412,56 @@ paths:
         default:
           $ref: "./common.yaml#/components/responses/InternalError"
 
+  /monitor/admin/devices/{device_id}/trust:
+    post:
+      tags: [monitor]
+      operationId: updateAdminDeviceTrust
+      summary: Approve or revoke the managed-device trust tier
+      description: |
+        Administrator approval or revocation of the MANAGED trust tier for a registered device
+        (ADR-049, IMP-AGT-06). Requires `monitor:device:manage`. Approval writes a
+        `device.trust_approved` audit entry and `device.trust_changed` event; revocation writes
+        `device.trust_revoked`. Repeating the current tier is an idempotent 200. A revoked device
+        returns 409 `device_revoked`. MANAGED is administrative trust, not hardware attestation.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: device_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceTrustUpdate"
+      responses:
+        "200":
+          description: The device with its updated trust tier.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    $ref: "#/components/schemas/Device"
+                  meta:
+                    $ref: "./common.yaml#/components/schemas/Meta"
+        "401":
+          $ref: "./common.yaml#/components/responses/Unauthorized"
+        "403":
+          $ref: "./common.yaml#/components/responses/Forbidden"
+        "404":
+          $ref: "./common.yaml#/components/responses/NotFound"
+        "409":
+          description: The device is revoked and cannot be approved.
+        default:
+          $ref: "./common.yaml#/components/responses/InternalError"
+
 components:
   securitySchemes:
     bearerAuth:
@@ -641,6 +691,7 @@ components:
         - platform_min_version
         - effective_min_version
         - configured
+        - require_managed_devices
       properties:
         tenant_min_version:
           type: [string, "null"]
@@ -656,6 +707,70 @@ components:
           description: Highest of the tenant minimum and deployment floor; null when off.
         configured:
           type: boolean
+        require_managed_devices:
+          type: boolean
+          description: >-
+            True when the tenant requires an administrator-approved MANAGED device for
+            Monitoring sessions, capture leases and heartbeats and Worklog timer starts/sync.
+
+    Device:
+      type: object
+      required: [id, user_id, name, platform, status, trust_level]
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        platform:
+          type: string
+          enum: [WINDOWS, MACOS, LINUX]
+        status:
+          type: string
+          enum: [ACTIVE, SUSPENDED, REVOKED]
+        fingerprint_hash:
+          type: string
+        last_seen_at:
+          type: [string, "null"]
+          format: date-time
+        last_heartbeat_at:
+          type: [string, "null"]
+          format: date-time
+        agent_version:
+          type: [string, "null"]
+        policy_state:
+          type: [string, "null"]
+          enum: [NOT_CONFIGURED, COMPLIANT, LOG_ONLY, UPGRADE_REQUIRED, null]
+        policy_checked_at:
+          type: [string, "null"]
+          format: date-time
+        trust_level:
+          type: string
+          enum: [STANDARD, MANAGED]
+        revoked_at:
+          type: [string, "null"]
+          format: date-time
+        wipe_requested_at:
+          type: [string, "null"]
+          format: date-time
+
+    DeviceTrustUpdate:
+      type: object
+      required: [trust_level]
+      properties:
+        trust_level:
+          type: string
+          enum: [STANDARD, MANAGED]
+          description: >-
+            MANAGED is administrator approval of the registered device key; STANDARD revokes that
+            trust. ATTESTED is reserved for a future ADR and is not accepted here.
+        reason:
+          type: [string, "null"]
+          maxLength: 240
+          description: Optional note recorded in the audit event.
 
     AdminDevice:
       type: object
@@ -704,7 +819,10 @@ components:
         trust_level:
           type: string
           enum: [STANDARD, MANAGED]
-          description: Administrative trust tier; MANAGED enrollment workflow lands in IMP-AGT-06.
+          description: >-
+            Administrative trust tier. MANAGED requires administrator approval of the registered
+            device key (ADR-049, IMP-AGT-06); MANAGED is not hardware attestation. ATTESTED is
+            reserved for a future ADR.
         recent_gaps:
           type: array
           maxItems: 5
