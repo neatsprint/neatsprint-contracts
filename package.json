@@ -11,5 +11,10 @@
   },
   "devDependencies": {
     "@stoplight/spectral-cli": "^6.13.1"
+  },
+  "overrides": {
+    "@stoplight/spectral-ruleset-bundler": {
+      "@rollup/plugin-commonjs": "^29.1.2"
+    }
   }
 }
